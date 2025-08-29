@@ -26,7 +26,7 @@ export default function UserDashboard() {
   //   lastLogin: '2025-01-09T09:00:00Z',
   // };
 
-  const updatesCount = 2;
+  const updatesCount = 0;
   const announcements: Announcement[] = [
     { title: 'Dealers Conference', value: 'Tuesday, January 21, 2025' },
     { title: 'IMS Release 1.2', value: 'Sunday, March 21, 2025' },

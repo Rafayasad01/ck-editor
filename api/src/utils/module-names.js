@@ -6,6 +6,9 @@ export default Object.freeze({
     PERMISSION: 'permissions',
     PROFILE_ACTIVITY: 'profile_activities',
     ACTIVITIES: 'activities',
+    SERIES: 'series',
+    CHAPTER: 'chapters',
+    CHAPTER_CONTENT: 'chapter_contents',
   }),
   APP: Object.freeze({}),
 });

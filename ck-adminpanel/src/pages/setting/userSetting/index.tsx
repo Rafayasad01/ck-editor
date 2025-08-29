@@ -9,6 +9,7 @@ import {
   Moon,
 } from 'lucide-react';
 import { getItem } from '@/utils/storage';
+import service from '@/services/adminapp/role-permissions';
 
 type Doc = {
   id: string;
@@ -17,10 +18,11 @@ type Doc = {
 };
 
 type AuthRow = {
-  id: string;
-  label: string;
-  checked: boolean;
-  mode: 'View' | 'View/Create' | 'View/Create/Update';
+  id: string; // local row id
+  label: string; // "Learning & Development"
+  moduleKey: string; // "learning_and_development"
+  options: LovPermission[]; // [{id, name}]
+  selectedProfileId: string; // selected option (profile_id)
 };
 
 const LABEL_TO_MODULE: Record<string, string> = {
@@ -36,6 +38,8 @@ type PermObj = {
 };
 
 type Mode = 'View' | 'View/Create' | 'View/Create/Update';
+type LovPermission = { id: string; name: Mode };
+type LovModule = { module: string; permissions: LovPermission[] };
 
 const ALL_MODES: Mode[] = [
   'View',
@@ -83,40 +87,104 @@ function shouldDisableSend(perms: PermObj[], moduleKey: string): boolean {
   return perms?.some((p) => p?.name?.startsWith(`${moduleKey}_`)) ?? false;
 }
 
+// Sort modes to stable order
+const MODE_ORDER: Record<Mode, number> = {
+  View: 1,
+  'View/Create': 2,
+  'View/Create/Update': 3,
+};
+
+// From a module’s LOV options and user’s max mode, pick the best initial option
+function preferredOptionForUser(
+  options: LovPermission[],
+  userMaxMode: Mode | null
+): string {
+  // sort server options to View -> View/Create -> View/Create/Update
+  const sorted = [...options].sort(
+    (a, b) => MODE_ORDER[a.name] - MODE_ORDER[b.name]
+  );
+
+  if (!userMaxMode) {
+    // no existing permission → default to the **highest** request
+    return sorted[sorted.length - 1]?.id ?? '';
+  }
+
+  // If user already has a certain max, do not select a lower option by default.
+  // Pick the **highest** option available that is >= userMaxMode
+  const targetRank = MODE_ORDER[userMaxMode];
+  const candidate = sorted.find((opt) => MODE_ORDER[opt.name] >= targetRank);
+  return (candidate || sorted[sorted.length - 1])?.id ?? '';
+}
+
+// Build UI rows from the LOV response
+function rowsFromLov(lov: LovModule[], userPerms: PermObj[]): AuthRow[] {
+  return lov.map((m, idx) => {
+    const label = m.module
+      .split(' ')
+      .map((s) => (s.length ? s[0].toUpperCase() + s.slice(1) : s))
+      .join(' ');
+    const moduleKey = moduleKeyFromLabel(label);
+
+    const userActions = actionsForModule(userPerms, moduleKey);
+    const userMaxMode = maxModeFromActions(userActions);
+
+    const selectedProfileId = preferredOptionForUser(
+      m.permissions,
+      userMaxMode
+    );
+
+    return {
+      id: `row_${idx}`,
+      label,
+      moduleKey,
+      options: m.permissions,
+      selectedProfileId,
+    };
+  });
+}
+
 function UserSettings() {
   const user: any = getItem('USER');
   const userPerms: PermObj[] = user?.permissions ?? [];
   // ---------- Mock user/form state ----------
   const [avatar, setAvatar] = React.useState<string | null>(null);
-  const [firstName, setFirstName] = React.useState('Steven');
-  const [lastName, setLastName] = React.useState('Smith');
+  const [fullname, setFullname] = React.useState(
+    user?.fullname || 'john smith'
+  );
+  const [email, setEmail] = React.useState(
+    user?.email || 'urapptech@gmail.com'
+  );
   const [currentPw, setCurrentPw] = React.useState('');
   const [newPw, setNewPw] = React.useState('');
   const [showPw, setShowPw] = React.useState({ current: false, next: false });
   const [nightMode, setNightMode] = React.useState(false);
   const [notify, setNotify] = React.useState(true);
   const [notifyFreq, setNotifyFreq] = React.useState('Weekly');
+  // ---------- LOV + rows ----------
+  const [loadingLov, setLoadingLov] = React.useState(false);
+  const [lovError, setLovError] = React.useState<string | null>(null);
+  const [authRows, setAuthRows] = React.useState<AuthRow[]>([]);
 
   const [docs] = React.useState<Doc[]>([
     { id: '0082', title: 'ABC Document', status: 'Active' },
     { id: '0034', title: 'XYZ Document', status: 'Active' },
   ]);
 
-  const [authRows, setAuthRows] = React.useState<AuthRow[]>([
-    {
-      id: 'ld',
-      label: 'Learning & Development',
-      checked: true,
-      mode: 'View/Create/Update',
-    },
-    {
-      id: 'mc',
-      label: 'Marketing Content',
-      checked: false,
-      mode: 'View/Create/Update',
-    },
-    { id: 'mb', label: 'Mark-Bot', checked: false, mode: 'View/Create/Update' },
-  ]);
+  // const [authRows, setAuthRows] = React.useState<AuthRow[]>([
+  //   {
+  //     id: 'ld',
+  //     label: 'Learning & Development',
+  //     checked: true,
+  //     mode: 'View/Create/Update',
+  //   },
+  //   {
+  //     id: 'mc',
+  //     label: 'Marketing Content',
+  //     checked: false,
+  //     mode: 'View/Create/Update',
+  //   },
+  //   { id: 'mb', label: 'Mark-Bot', checked: false, mode: 'View/Create/Update' },
+  // ]);
 
   // storage mock
   const usedGB = 1.6;
@@ -134,8 +202,8 @@ function UserSettings() {
   const saveInfo = () => {
     // TODO: call your API
     console.log({
-      firstName,
-      lastName,
+      fullname,
+      email,
       nightMode,
       notify,
       notifyFreq,
@@ -143,20 +211,95 @@ function UserSettings() {
     alert('Saved!');
   };
 
-  const toggleAuthCheck = (id: string) =>
-    setAuthRows((rows) =>
-      rows.map((r) => (r.id === id ? { ...r, checked: !r.checked } : r))
-    );
+  // const toggleAuthCheck = (id: string) =>
+  //   setAuthRows((rows) =>
+  //     rows.map((r) => (r.id === id ? { ...r, checked: !r.checked } : r))
+  //   );
 
-  const setAuthMode = (id: string, mode: AuthRow['mode']) =>
-    setAuthRows((rows) => rows.map((r) => (r.id === id ? { ...r, mode } : r)));
+  // const setAuthMode = (id: string, mode: AuthRow['mode']) =>
+  //   setAuthRows((rows) => rows.map((r) => (r.id === id ? { ...r, mode } : r)));
 
-  const sendAuth = (row: AuthRow) => {
-    // TODO: call your API
-    alert(
-      `Sent authorization request for "${row.label}" with mode "${row.mode}"`
-    );
+  // const sendAuth = (row: AuthRow) => {
+  //   // TODO: call your API
+  //   alert(
+  //     `Sent authorization request for "${row.label}" with mode "${row.mode}"`
+  //   );
+  // };
+
+  const fetchPermissions = async () => {
+    try {
+      setLoadingLov(true);
+      setLovError(null);
+      const resp = await service.permissionLov();
+      if (resp.data.success) {
+        console.log('permissions: ', resp.data);
+        setLoadingLov(false);
+        const rows = rowsFromLov(resp.data.data || [], userPerms);
+        setAuthRows(rows);
+        // setMainIsLoader(false);
+        // setList(resp.data.items);
+        // setTotal(resp.data.total);
+      } else {
+        setLoadingLov(false);
+        console.log('error: ', resp.data.message);
+      }
+    } catch (error: Error | unknown) {
+      setLoadingLov(false);
+      console.log('error: ', error);
+    }
   };
+
+  const setRowSelectedProfile = (rowId: string, profileId: string) =>
+    setAuthRows((rows) =>
+      rows.map((r) =>
+        r.id === rowId ? { ...r, selectedProfileId: profileId } : r
+      )
+    );
+
+  const sendAuth = async (row: AuthRow) => {
+    console.log(`Send auth for row ${row.id}`, row, user?.id);
+
+    // POST to /permission-requests with { userId, profileId }
+    service
+      .sendRequest({
+        userId: user?.id,
+        profileId: row.selectedProfileId,
+      })
+      .then((item) => {
+        if (item.data.success) {
+          alert('Permission request sent!');
+        } else {
+          alert(
+            `Failed to send request: ${item.data.message || 'Unknown error'}`
+          );
+        }
+      })
+      .catch((err: Error | any) => {
+        console.log('error: ', err);
+        alert(`Failed to send request: ${err?.message || 'Unknown error'}`);
+      });
+    // try {
+    //   const res = await fetch('/permission-requests', {
+    //     method: 'POST',
+    //     headers: { 'Content-Type': 'application/json' },
+    //     body: JSON.stringify({
+    //       userId: user?.id,
+    //       profileId: row.selectedProfileId,
+    //     }),
+    //   });
+    //   const payload = await res.json();
+    //   if (!res.ok || payload?.success === false) {
+    //     throw new Error(payload?.message || `HTTP ${res.status}`);
+    //   }
+    //   alert('Permission request sent!');
+    // } catch (e: any) {
+    //   alert(`Failed to send request: ${e?.message || 'Unknown error'}`);
+    // }
+  };
+
+  React.useEffect(() => {
+    fetchPermissions();
+  }, []);
 
   // ---------- UI ----------
   return (
@@ -210,20 +353,16 @@ function UserSettings() {
             {/* Name fields */}
             <div className="grid sm:grid-cols-2 gap-4 mt-6">
               <input
-                className="h-11 rounded-lg border border-gray-300 px-3 text-sm focus:outline-none focus:ring-2 focus:ring-violet-400"
-                placeholder="Full Name"
-                value={firstName}
-                onChange={(e) => setFirstName(e.target.value)}
-              />
-              <input
-                className="h-11 rounded-lg border border-gray-300 px-3 text-sm focus:outline-none focus:ring-2 focus:ring-violet-400"
-                placeholder="Full Name"
-                value={lastName}
-                onChange={(e) => setLastName(e.target.value)}
-              />
-              <input
                 className="h-11 rounded-lg border border-gray-300 px-3 text-sm focus:outline-none focus:ring-2 focus:ring-violet-400 sm:col-span-2"
                 placeholder="Full Name"
+                value={fullname}
+                onChange={(e) => setFullname(e.target.value)}
+              />
+              <input
+                className="h-11 rounded-lg border border-gray-300 px-3 text-sm focus:outline-none focus:ring-2 focus:ring-violet-400"
+                placeholder="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
               />
             </div>
 
@@ -414,80 +553,91 @@ function UserSettings() {
                 Authorization Request
               </h2>
 
-              <div className="overflow-hidden rounded-xl border border-gray-200">
-                <table className="w-full text-left text-sm">
-                  <thead className="bg-violet-50 text-violet-700">
-                    <tr>
-                      {/* <th className="px-2 py-3">Check</th> */}
-                      <th className="px-4 py-3">Module</th>
-                      <th className="px-7 py-3">Permission</th>
-                      <th className="px-7 py-3 text-right">Action</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {authRows.map((row) => {
-                      const moduleKey = moduleKeyFromLabel(row.label);
-                      const userActions = actionsForModule(
-                        userPerms,
-                        moduleKey
-                      );
-                      const maxMode = maxModeFromActions(userActions);
-                      const allowedOptions: Mode[] = maxMode
-                        ? optionsUpTo(maxMode)
-                        : ALL_MODES;
-                      const effectiveValue: Mode = allowedOptions.includes(
-                        row.mode
-                      )
-                        ? row.mode
-                        : allowedOptions[allowedOptions.length - 1];
+              {loadingLov && (
+                <div className="text-sm text-gray-500">
+                  Loading permissions…
+                </div>
+              )}
+              {lovError && (
+                <div className="text-sm text-red-600">{lovError}</div>
+              )}
 
-                      const disableSend = shouldDisableSend(
-                        userPerms,
-                        moduleKey
-                      );
+              {!loadingLov && !lovError && (
+                <div className="overflow-hidden rounded-xl border border-gray-200">
+                  <table className="w-full text-left text-sm">
+                    <thead className="bg-violet-50 text-violet-700">
+                      <tr>
+                        <th className="px-4 py-3">Module</th>
+                        <th className="px-7 py-3">Permission</th>
+                        <th className="px-7 py-3 text-right">Action</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {authRows.map((row) => {
+                        const disableSend = shouldDisableSend(
+                          userPerms,
+                          row.moduleKey
+                        );
+                        const userActions = actionsForModule(
+                          userPerms,
+                          row.moduleKey
+                        );
+                        const userMaxMode = maxModeFromActions(userActions);
 
-                      return (
-                        <tr key={row.id} className="border-t">
-                          <td className="px-4 py-3">{row.label}</td>
+                        // render select options straight from LOV
+                        return (
+                          <tr key={row.id} className="border-t">
+                            <td className="px-4 py-3">{row.label}</td>
 
-                          <td className="px-6 py-3">
-                            <select
-                              className="h-9 rounded-md border border-gray-300 px-2 text-sm focus:outline-none focus:ring-2 focus:ring-violet-400"
-                              value={effectiveValue}
-                              onChange={(e) =>
-                                setAuthMode(row.id, e.target.value as Mode)
-                              }
-                            >
-                              {allowedOptions.map((opt) => (
-                                <option key={opt}>{opt}</option>
-                              ))}
-                            </select>
-                          </td>
-
-                          <td className="px-2 py-3">
-                            <div className="flex justify-end">
-                              <button
-                                onClick={() =>
-                                  sendAuth({ ...row, mode: effectiveValue })
-                                }
-                                className="inline-flex items-center gap-2 rounded-md bg-violet-500 px-4 py-2 text-white shadow hover:bg-violet-600 focus:outline-none focus:ring-2 focus:ring-violet-400 disabled:opacity-50"
-                                disabled={disableSend}
-                                title={
-                                  disableSend
-                                    ? 'You already have permission(s) for this module.'
-                                    : 'Send permission request'
+                            <td className="px-6 py-3">
+                              <select
+                                className="h-9 rounded-md border border-gray-300 px-2 text-sm focus:outline-none focus:ring-2 focus:ring-violet-400"
+                                value={row.selectedProfileId}
+                                onChange={(e) =>
+                                  setRowSelectedProfile(row.id, e.target.value)
                                 }
                               >
-                                <Send className="size-4" /> Send
-                              </button>
-                            </div>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
+                                {row.options.map((opt) => (
+                                  <option key={opt.id} value={opt.id}>
+                                    {opt.name}
+                                  </option>
+                                ))}
+                              </select>
+
+                              {/* hint if already has some access */}
+                              {userMaxMode && (
+                                <div className="mt-1 text-xs text-gray-500">
+                                  Current:{' '}
+                                  <span className="font-medium">
+                                    {userMaxMode}
+                                  </span>
+                                </div>
+                              )}
+                            </td>
+
+                            <td className="px-2 py-3">
+                              <div className="flex justify-end">
+                                <button
+                                  onClick={() => sendAuth(row)}
+                                  className="inline-flex items-center gap-2 rounded-md bg-violet-500 px-4 py-2 text-white shadow hover:bg-violet-600 focus:outline-none focus:ring-2 focus:ring-violet-400 disabled:opacity-50"
+                                  disabled={disableSend}
+                                  title={
+                                    disableSend
+                                      ? 'You already have permission(s) for this module.'
+                                      : 'Send permission request'
+                                  }
+                                >
+                                  <Send className="size-4" /> Send
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
             </div>
           </div>
           {/* /Right column */}

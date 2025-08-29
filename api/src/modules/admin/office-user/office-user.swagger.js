@@ -12,7 +12,7 @@ const swagger = {
         email: Type.String({ format: 'email' }),
         password: Type.String({ minLength: 3 }),
         department: Type.Optional(Type.String()),
-        profileId: Type.String({ format: 'uuid' }),
+        // profileId: Type.String({ format: 'uuid' }),
         userRole: Type.String(), // e.g. 'SUPER_USER' | 'USER' | 'OFFICE_USER'
       },
       { additionalProperties: false }
@@ -48,14 +48,14 @@ const swagger = {
     tags: ['ADMIN|Office User'],
     summary: 'list office user',
     operationId: 'officeUseList',
-    querystring: Type.Object(
-      {
-        page: Type.Integer({ default: 0, minimum: 0 }),
-        size: Type.Integer({ default: 10, minimum: 10 }),
-        search: Type.Optional(Type.String()),
-      },
-      { additionalProperties: false }
-    ),
+    querystring: Type.Object({
+      q: Type.Optional(Type.String()),
+      status: Type.Optional(Type.String()),
+      offset: Type.Optional(Type.Integer({ minimum: 0, default: 0 })),
+      limit: Type.Optional(
+        Type.Integer({ minimum: 1, maximum: 10, default: 10 })
+      ),
+    }),
   },
 };
 

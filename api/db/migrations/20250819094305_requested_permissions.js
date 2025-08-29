@@ -10,6 +10,8 @@ export async function up(knex) {
       .references('id')
       .inTable('office_users')
       .onDelete('CASCADE');
+    table.uuid('profile_id');
+    table.foreign('profile_id').references('profile_activities.id');
     table.string('module_key').notNullable(); // e.g. 'learning_and_development', 'marketing_content', 'chat_bot'
     table.string('requested_mode').notNullable(); // 'View' | 'View/Create' | 'View/Create/Update'
     table.string('status').notNullable().defaultTo('PENDING'); // 'PENDING' | 'APPROVED' | 'PARTIALLY_APPROVED' | 'REJECTED'

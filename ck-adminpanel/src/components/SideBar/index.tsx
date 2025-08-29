@@ -60,7 +60,7 @@ export function MainSidebar({
     },
     {
       title: 'Marketing Content',
-      url: '/admin-panel/dashboard',
+      url: '/admin-panel/marketing-content',
       icon: assets.images.dashboardSidebarIcon,
       permission:
         userRoles?.userRole === 'SUPER_USER'

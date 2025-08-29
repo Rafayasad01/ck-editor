@@ -511,15 +511,15 @@ const TenantUsers = () => {
                 className="w-[461px] h-[35px] rounded-[23px] bg-mars-bg/50"
               />
               <DropdownMenu>
-                {can(PERMISSIONS.USER.CREATE) && (
-                  <Button
-                    onClick={() => setIsOpen(true)}
-                    className="ml-auto w-[148px] h-[35px] bg-venus-bg rounded-[20px] text-[12px] leading-[16px] font-semibold text-quinary-bg"
-                    variant={'outline'}
-                  >
-                    + Add New
-                  </Button>
-                )}
+                {/* {can(PERMISSIONS.USER.CREATE) && ( */}
+                <Button
+                  onClick={() => setIsOpen(true)}
+                  className="ml-auto w-[148px] h-[35px] bg-venus-bg rounded-[20px] text-[12px] leading-[16px] font-semibold text-quinary-bg"
+                  variant={'outline'}
+                >
+                  + Add New
+                </Button>
+                {/* )} */}
                 <DropdownMenuContent align="end">
                   {table
                     .getAllColumns()

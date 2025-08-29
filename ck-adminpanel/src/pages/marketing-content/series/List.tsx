@@ -2,7 +2,7 @@ import { TopBar } from '@/components/TopBar';
 import { Button } from '@/components/ui/button';
 import { SidebarInset } from '@/components/ui/sidebar';
 
-import usersService from '@/services/adminapp/users';
+import service from '@/services/adminapp/series-chapters';
 import {
   ColumnDef,
   ColumnFiltersState,
@@ -16,13 +16,11 @@ import {
   useReactTable,
 } from '@tanstack/react-table';
 import {
-  ArrowUpDown,
   Loader2,
   // ChevronDown,
-  MoreHorizontal,
+  PackagePlus,
   Pencil,
   Trash2,
-  UserRoundCheck,
 } from 'lucide-react';
 import React, { useEffect, useState } from 'react';
 // import { Checkbox } from '@/components/ui/checkbox';
@@ -51,12 +49,13 @@ import userService from '@/services/adminapp/users';
 import { getItem } from '@/utils/storage';
 import { DropdownMenuCheckboxItem } from '@radix-ui/react-dropdown-menu';
 import OfficeUsersCreationDialog from './CreateDialog';
-import OfficeUserUpdateDialog from './UpdateDialog';
+// import OfficeUserUpdateDialog from '../UpdateDialog';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { getInitials, handleErrorMessage } from '@/utils/helper';
-import AssignUserDialog from './AssignedUnitDialog';
+// import AssignUserDialog from '../AssignedUnitDialog';
 import { usePermission } from '@/utils/hasPermission';
 import { ASSET_BASE_URL, PERMISSIONS } from '@/utils/constants';
+import { useNavigate } from 'react-router';
 
 export type Users = {
   id: string; // UUID
@@ -82,13 +81,14 @@ export type Users = {
   status: 'Active' | 'InActive';
 };
 
-const PropertyManagers = () => {
+const SeriesPage = () => {
   const userDetails: any = getItem('USER');
+  const navigate = useNavigate();
   const { toast } = useToast();
   const { can } = usePermission();
 
   const [search, setSearch] = useState('');
-  const [page, setPage] = useState(1);
+  const [page, setPage] = useState(0);
   const [pageSize] = React.useState(10);
   const [total, setTotal] = useState(0);
   const [list, setList] = useState<any>([]);
@@ -121,47 +121,28 @@ const PropertyManagers = () => {
 
   const columns: ColumnDef<Users>[] = [
     {
-      accessorKey: 'fname',
-      header: 'Name',
+      accessorKey: 'title',
+      header: 'Series Name',
       cell: ({ row }) => (
-        <div className="flex items-center gap-3">
-          <Avatar>
-            <AvatarImage
-              src={`${ASSET_BASE_URL}${row.original.profilePic}` || ''}
-              alt={row.getValue('fname') || '@fallback'}
-            />
-            <AvatarFallback>
-              {getInitials(row.getValue('fname'))}
-            </AvatarFallback>
-          </Avatar>
-          <div className="capitalize font-semibold">
-            {row.getValue('fname')} {row.original?.lname}
-          </div>
+        <div className="flex items-center gap-3 capitalize font-bold">
+          <div className="capitalize">{row.getValue('title')}</div>
         </div>
       ),
     },
     {
-      accessorKey: 'email',
-      header: ({ column }) => {
-        return (
-          <Button
-            variant="ghost"
-            onClick={() => column.toggleSorting(column.getIsSorted() === 'asc')}
-          >
-            Email
-            <ArrowUpDown />
-          </Button>
-        );
-      },
+      accessorKey: 'description',
+      header: 'Description',
       cell: ({ row }) => (
-        <div className="lowercase">{row.getValue('email')}</div>
+        <div className="flex items-center gap-3">
+          <div className="capitalize">{row.getValue('description')}</div>
+        </div>
       ),
     },
     {
-      accessorKey: 'phone',
-      header: 'Phone',
+      accessorKey: 'chapterCount',
+      header: 'No. of Chapters',
       cell: ({ row }) => (
-        <div className="capitalize">{row.getValue('phone')}</div>
+        <div className="capitalize">{row.getValue('chapterCount') || 0}</div>
       ),
     },
     {
@@ -174,72 +155,6 @@ const PropertyManagers = () => {
       ),
     },
     {
-      accessorKey: 'assignedUnits',
-      header: 'Assigned Property Units',
-      cell: ({ row }) => {
-        const users = row.getValue('assignedUnits') as {
-          id: string;
-          name: string;
-        }[];
-
-        if (!users || users.length === 0) {
-          return (
-            <span className="text-sm text-muted-foreground">
-              Not assigned yet
-            </span>
-          );
-        }
-
-        const visibleUsers = users.slice(0, 3);
-        const remainingCount = users.length > 3 ? users.length - 3 : 0;
-
-        const colors = [
-          'bg-red-500',
-          'bg-green-500',
-          'bg-blue-500',
-          'bg-yellow-500',
-          'bg-purple-500',
-          'bg-pink-500',
-          'bg-orange-500',
-          'bg-teal-500',
-          'bg-rose-500',
-          'bg-indigo-500',
-        ];
-
-        const getColorClass = (id: string) => {
-          let hash = 0;
-          for (let i = 0; i < id.length; i++) {
-            hash = id.charCodeAt(i) + ((hash << 5) - hash);
-          }
-          return colors[Math.abs(hash) % colors.length];
-        };
-
-        return (
-          <div className="flex items-center space-x-1">
-            <div className="*:data-[slot=avatar]:ring-background flex -space-x-2 *:data-[slot=avatar]:ring-2 *:data-[slot=avatar]:grayscale">
-              {visibleUsers.map((user, index) => {
-                const bgColor = getColorClass(user.id);
-                const initial = user.name?.charAt(0).toUpperCase() || 'U';
-                return (
-                  <Avatar key={user.id + index}>
-                    <AvatarImage src={user.name ?? ''} alt={`@user-${index}`} />
-                    <AvatarFallback className={`text-white ${bgColor}`}>
-                      {initial}
-                    </AvatarFallback>
-                  </Avatar>
-                );
-              })}
-              {remainingCount > 0 && (
-                <div className="w-8 h-8 rounded-full bg-muted text-sm flex items-center justify-center font-medium border border-border">
-                  +{remainingCount}
-                </div>
-              )}
-            </div>
-          </div>
-        );
-      },
-    },
-    {
       id: 'actions',
       enableHiding: false,
       cell: ({ row }) => {
@@ -247,56 +162,32 @@ const PropertyManagers = () => {
         const { id } = row.original;
         return (
           <div className="flex justify-center items-center">
-            {can(PERMISSIONS.MANAGER.UPDATE) && (
+            {can(PERMISSIONS.MARKETING_CONTENT.UPDATE) && (
               <>
-                <div>
-                  <UserRoundCheck
+                {/* <div className="pl-3">
+                  <PackagePlus
                     className="text-lunar-bg cursor-pointer"
-                    onClick={() => handleActionMenu('assign', id)}
+                    onClick={() => navigate('../add')}
                     size={20}
                   />
-                </div>
-                <div className="pl-3">
+                </div> */}
+                {/* <div className="pl-3">
                   <Pencil
                     className="text-lunar-bg cursor-pointer"
                     onClick={() => handleActionMenu('edit', id)}
                     size={20}
                   />
                 </div>
+                <div className="pl-3">
+                  <Trash2
+                    className="text-lunar-bg cursor-pointer"
+                    size={20}
+                    onClick={() => handleActionMenu('delete', id)}
+                  />
+                </div> */}
               </>
             )}
-            {can(PERMISSIONS.MANAGER.DELETE) && (
-              <div className="pl-3">
-                <Trash2
-                  className="text-lunar-bg cursor-pointer"
-                  size={20}
-                  onClick={() => handleActionMenu('delete', id)}
-                />
-              </div>
-            )}
           </div>
-          // <DropdownMenu>
-          //   <DropdownMenuTrigger asChild>
-          //     <Button variant="ghost" className="h-8 w-8 p-0">
-          //       <span className="sr-only">Open menu</span>
-          //       <MoreHorizontal />
-          //     </Button>
-          //   </DropdownMenuTrigger>
-          //   <DropdownMenuContent align="end">
-          //     <DropdownMenuItem
-          //       className="cursor-pointer"
-          //       onClick={() => handleActionMenu('edit', id)}
-          //     >
-          //       Edit
-          //     </DropdownMenuItem>
-          //     <DropdownMenuItem
-          //       className="cursor-pointer"
-          //       onClick={() => handleActionMenu('delete', id)}
-          //     >
-          //       Delete
-          //     </DropdownMenuItem>
-          //   </DropdownMenuContent>
-          // </DropdownMenu>
         );
       },
     },
@@ -320,18 +211,20 @@ const PropertyManagers = () => {
     }
   };
 
-  const fetchUsers = async () => {
+  const fetchList = async () => {
     try {
-      const users = await usersService.managerslist(
-        userDetails?.landlordId,
+      const users = await service.list({
+        dept: 'Marketing Content',
         search,
         page,
-        pageSize
-      );
+        pageSize,
+      });
       if (users.data.success) {
         setMainIsLoader(false);
-        setList(users.data.items);
-        setTotal(users.data.total);
+        console.log('users: ', users.data.data.total);
+
+        setList(users.data.data.list);
+        setTotal(users.data.data.total);
       } else {
         setMainIsLoader(false);
         // console.log('error: ', users.data.message);
@@ -348,12 +241,12 @@ const PropertyManagers = () => {
 
   const handleKeyPress = (event: React.KeyboardEvent<HTMLInputElement>) => {
     if (event.key === 'Enter') {
-      fetchUsers();
+      fetchList();
     }
   };
 
   useEffect(() => {
-    fetchUsers();
+    fetchList();
   }, []);
 
   const deleteUserHandler = (data: any) => {
@@ -431,40 +324,33 @@ const PropertyManagers = () => {
     },
   });
 
-  const createEmployeeHandler = (data: any) => {
-    // console.log('dadad', data, userDetails?.landlordId);
-
+  const createHandler = async (data: {
+    dept: string;
+    title: string;
+    description?: string | null;
+  }) => {
     setIsLoader(true);
-    const formData = new FormData();
-    formData.append('fname', data.fname);
-    formData.append('lname', data.lname);
-    formData.append('email', data.email);
-    formData.append('phone', data.phone);
-    formData.append('gender', data.gender);
-    formData.append('password', data.password);
-    formData.append('roleType', data.roleType);
-    formData.append('landlordId', userDetails?.landlordId);
-    if (data.profilePic) formData.append('profilePic', data.profilePic);
-    userService
-      .create(formData)
-      .then((item) => {
-        if (item.data.success) {
-          setIsOpen(false);
-          setIsLoader(false);
-          setList([item.data.items, ...list]);
-          let newtotal = total;
-          setTotal((newtotal += 1));
-        } else {
-          setIsLoader(false);
-          ToastHandler(item.data.message);
-        }
-      })
-      .catch((err: Error | any) => {
-        // console.log('error: ', err);
-        const error = handleErrorMessage(err);
-        ToastHandler(error);
-        setIsLoader(false);
-      });
+    try {
+      const payload = {
+        dept: data.dept,
+        title: data.title.trim(),
+        description: (data.description || '').trim() || null,
+      };
+
+      const res = await service.create(payload);
+      if (res?.data?.success) {
+        const created = res.data.data;
+        setList((prev: any[]) => [created, ...prev]);
+        setTotal((t) => t + 1);
+        setIsOpen(false);
+      } else {
+        ToastHandler(res?.data?.message || 'Failed to create series');
+      }
+    } catch (err: any) {
+      ToastHandler(handleErrorMessage(err));
+    } finally {
+      setIsLoader(false);
+    }
   };
 
   const updateEmployeeHandler = (data: any) => {
@@ -511,64 +397,35 @@ const PropertyManagers = () => {
       });
   };
 
-  const onAssignUnits = (unitIds: string[]) => {
-    let obj = {
-      managerUserId: editFormData?.id,
-      assignUnits: unitIds,
-    };
-    // console.log('obj', obj);
-
-    userService
-      .assignUnits(obj)
-      .then((updateItem) => {
-        if (updateItem.data.success) {
-          const updatedAssignments = updateItem.data.items.map((item: any) => ({
-            id: item.assign_property_unit.id,
-            name: item.assign_property_unit.name,
-          }));
-
-          // Extract newly assigned user IDs
-          const newAssignedUserIds = updatedAssignments.map((u: any) => u.id);
-
-          // Update ALL managers
-          setList((prev: any[]) =>
-            prev.map((manager) => {
-              // If current manager, replace with updated assignments
-              if (manager.id === editFormData?.id) {
-                return {
-                  ...manager,
-                  assignedUnits: updatedAssignments,
-                };
-              }
-
-              // Remove any users who are now assigned to the new manager
-              const filteredUnits = manager.assignedUnits?.filter(
-                (u: any) => !newAssignedUserIds.includes(u.id)
-              );
-
-              return {
-                ...manager,
-                assignedUnits: filteredUnits,
-              };
-            })
-          );
-
-          setIsAssignOpen(false);
-          setIsLoader(false);
-          ToastHandler(updateItem.data.message);
-        } else {
-          setIsLoader(false);
-          ToastHandler(updateItem.data.message);
-        }
-      })
-      .catch((err: Error | any) => {
-        console.log('error: ', err);
-        ToastHandler(err?.response?.data?.message || 'Something went wrong');
-        setIsLoader(false);
-      });
-  };
+  useEffect(() => {
+    console.log('isOpen changed:', isOpen);
+  }, [isOpen]);
 
   return (
+    // <div className=" bg-white p-2 rounded-[20px] shadow-2xl mt-5">
+    //   <TopBar title="Admin Users" />
+    //   <SidebarInset className="flex flex-1 flex-col gap-4 p-4 pt-0">
+    //     <div className="w-full">
+    //       <div className="flex items-center py-4 justify-between">
+    //         <h2 className="text-tertiary-bg font-semibold text-[20px] leading-normal capitalize">
+    //           Marketing Content Docs
+    //         </h2>
+    //       </div>
+    //     </div>
+    //     <button onClick={() => setIsOpen(true)}>save</button>
+    //     <>
+    //       {isOpen && (
+    //         <OfficeUsersCreationDialog
+    //           isLoader={isLoader}
+    //           isOpen={isOpen}
+    //           setIsOpen={setIsOpen}
+    //           callback={createEmployeeHandler}
+    //         />
+    //       )}
+    //     </>
+    //   </SidebarInset>
+    // </div>
+
     <div className=" bg-white p-2 rounded-[20px] shadow-2xl mt-5">
       <TopBar title="Admin Users" />
       <SidebarInset className="flex flex-1 flex-col gap-4 p-4 pt-0">
@@ -576,26 +433,43 @@ const PropertyManagers = () => {
         <div className="w-full">
           <div className="flex items-center py-4 justify-between">
             <h2 className="text-tertiary-bg font-semibold text-[20px] leading-normal capitalize">
-              Property Managers
+              Marketing Content
             </h2>
             <div className="flex gap-3 items-center">
               <Input
-                placeholder="Search managers..."
+                placeholder="Search Series..."
                 value={search}
                 onChange={handleChange}
                 onKeyPress={handleKeyPress}
                 className="w-[461px] h-[35px] rounded-[23px] bg-mars-bg/50"
               />
+              {/* <div onClick={() => setIsOpen(true)}>add</div> */}
+              {can(PERMISSIONS.MARKETING_CONTENT.CREATE) && (
+                <Button
+                  onClick={() => setIsOpen(true)}
+                  className="ml-auto w-[148px] h-[35px] bg-venus-bg rounded-[20px] text-[12px] leading-[16px] font-semibold text-quinary-bg"
+                  variant={'outline'}
+                >
+                  + Add Series
+                </Button>
+              )}
+              {can(PERMISSIONS.MARKETING_CONTENT.CREATE) && (
+                <Button
+                  onClick={() =>
+                    navigate('../add', {
+                      state: { department: 'Marketing Content' },
+                    })
+                  }
+                  className="ml-auto w-[158px] h-[35px] bg-venus-bg rounded-[20px] text-[12px] leading-[16px] font-semibold text-quinary-bg"
+                  variant={'outline'}
+                >
+                  Add / Edit Chapters
+                </Button>
+              )}
               <DropdownMenu>
-                {can(PERMISSIONS.MANAGER.CREATE) && (
-                  <Button
-                    onClick={() => setIsOpen(true)}
-                    className="ml-auto w-[148px] h-[35px] bg-venus-bg rounded-[20px] text-[12px] leading-[16px] font-semibold text-quinary-bg"
-                    variant={'outline'}
-                  >
-                    + Add New
-                  </Button>
-                )}
+                {/* <DropdownMenuTrigger asChild>
+                  <Button variant="outline">Columns</Button>
+                </DropdownMenuTrigger> */}
                 <DropdownMenuContent align="end">
                   {table
                     .getAllColumns()
@@ -699,10 +573,10 @@ const PropertyManagers = () => {
           isLoader={isLoader}
           isOpen={isOpen}
           setIsOpen={setIsOpen}
-          callback={createEmployeeHandler}
+          callback={createHandler}
         />
       )}
-      {editOpen && (
+      {/* {editOpen && (
         <OfficeUserUpdateDialog
           isLoader={isLoader}
           isOpen={editOpen}
@@ -710,7 +584,7 @@ const PropertyManagers = () => {
           formData={editFormData}
           callback={updateEmployeeHandler}
         />
-      )}
+      )} */}
       {deleteOpen && (
         <DeleteDialog
           isLoader={isLoader}
@@ -721,19 +595,8 @@ const PropertyManagers = () => {
           callback={deleteUserHandler}
         />
       )}
-      {isAssignOpen && (
-        <AssignUserDialog
-          isLoader={isLoader}
-          isOpen={isAssignOpen}
-          setIsOpen={setIsAssignOpen}
-          assignedUnits={
-            editFormData?.assignedUnits?.map((u: any) => u.id) || []
-          }
-          onAssignUnits={(unitIds) => onAssignUnits(unitIds)}
-        />
-      )}
     </div>
   );
 };
 
-export default PropertyManagers;
+export default SeriesPage;

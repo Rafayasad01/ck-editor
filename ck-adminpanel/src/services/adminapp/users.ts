@@ -1,6 +1,12 @@
 import { USER_PREFIX } from '@/utils/constants';
 import network from '@/utils/network';
 
+const OFFICE_USERS = 'office-user';
+
+const userslist = (qp: any) => {
+  return network.get(`${OFFICE_USERS}/list`, qp);
+};
+
 const managerslist = (
   landlordId: string,
   search: string,
@@ -8,19 +14,6 @@ const managerslist = (
   size: number
 ) => {
   return network.get(`${USER_PREFIX}/manager-list/${landlordId}`, {
-    search,
-    page,
-    size,
-  });
-};
-
-const userslist = (
-  userId: string,
-  search: string,
-  page: number,
-  size: number
-) => {
-  return network.get(`${USER_PREFIX}/user-list/${userId}`, {
     search,
     page,
     size,

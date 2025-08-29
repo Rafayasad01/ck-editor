@@ -18,3 +18,16 @@ export default knex(
     DATABASE: process.env.DATABASE,
   })
 );
+
+export function knexifyIlike(column) {
+  // For Postgres use ILIKE, otherwise fallback to lower(col) like lower(?)
+  const client = knex?.client?.config?.client || '';
+  if (client.includes('pg')) {
+    return knex.raw('?? ILIKE ?', [column, knex.raw('??', column)]).client
+      .config.client
+      ? knex.raw('??', [column]) // never used directly, see below
+      : column;
+  }
+  // generic fallback: use lower()
+  return knex.raw(`LOWER(${column})`);
+}

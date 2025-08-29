@@ -6,6 +6,9 @@ import { hashAsync } from '#utils/bcrypt';
 export async function seed(knex) {
   const now = new Date();
 
+  // --- Departments we expect to exist after seeding ---
+  const departmentNames = ['Learning & Development', 'Marketing Content'];
+
   // --- Names we expect to exist after seeding ---
   const activityNames = [
     // parents
@@ -46,6 +49,10 @@ export async function seed(knex) {
   };
 
   // Check if already seeded
+  const existingDepts = await knex('departments')
+    .select('name')
+    .whereIn('name', departmentNames);
+
   const existingActs = await knex('activities')
     .select('name')
     .whereIn('name', activityNames);
@@ -58,6 +65,7 @@ export async function seed(knex) {
     .first();
 
   if (
+    allPresent(departmentNames, existingDepts) &&
     allPresent(activityNames, existingActs) &&
     allPresent(profileNames, existingProfiles) &&
     existingSuperUser
@@ -68,6 +76,28 @@ export async function seed(knex) {
 
   // Use a transaction for consistency
   await knex.transaction(async (trx) => {
+    // ---------- 0) Departments (UPSERT by name) ----------
+    const departments = [
+      {
+        name: 'Learning & Development',
+        desc: 'Department for internal training, SOPs, playbooks, and knowledge sharing.',
+        is_active: true,
+      },
+      {
+        name: 'Marketing Content',
+        desc: 'Department for brand assets, campaign content, copy, and design guidelines.',
+        is_active: true,
+      },
+    ];
+
+    await trx('departments')
+      .insert(departments)
+      .onConflict('name')
+      .merge({
+        desc: trx.raw('EXCLUDED.desc'),
+        is_active: trx.raw('EXCLUDED.is_active'),
+        updated_at: now,
+      });
     // ---------- 1) Activities (UPSERT by name) ----------
     // Parents
     const parents = [
@@ -368,5 +398,7 @@ export async function seed(knex) {
       });
   });
 
-  console.log('Seeded (activities + profile_activities + super-user).');
+  console.log(
+    'Seeded (departments + activities + profile_activities + super-user).'
+  );
 }

@@ -48,7 +48,7 @@ interface registerFields {
   department: string;
   email: string;
   password: string;
-  profileId: string;
+  // profileId: string;
 }
 
 const Register = () => {
@@ -114,7 +114,7 @@ const Register = () => {
       fullname: data.fullname,
       email: data.email,
       password: data.password,
-      profileId: data.profileId,
+      // profileId: data.profileId,
       department: data.department,
       userRole: 'USER',
     };
@@ -303,7 +303,7 @@ const Register = () => {
                   </div>
 
                   {/* Permission (single select) */}
-                  <div className="w-full">
+                  {/* <div className="w-full">
                     <FormLabel
                       htmlFor="profilePermission"
                       className="text-sm font-medium my-2 mt-2 block"
@@ -318,7 +318,7 @@ const Register = () => {
                       placeholder="Choose an option"
                       rules={{ required: 'This field is required' }}
                     />
-                  </div>
+                  </div> */}
                 </div>
                 <div className="mt-8 w-full ">
                   <Button

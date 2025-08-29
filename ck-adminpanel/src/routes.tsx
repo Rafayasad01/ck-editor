@@ -13,6 +13,7 @@ import UserSettings from './pages/setting/userSetting';
 import AdminSettings from './pages/setting/adminSetting';
 import RoleBasedSettings from './pages/setting';
 import AddFormThree from './pages/editor/Editor';
+import MarketingAddFormThree from './pages/editor/Editor';
 
 const AddRolePermissionsPage = lazy(
   () => import('@/pages/role-permissions/AddRolePermissionsPage')
@@ -26,7 +27,12 @@ const UpdatePropertyPage = lazy(
 const UpdateRolePermissionPage = lazy(
   () => import('@/pages/role-permissions/UpdateRolePermissionPage')
 );
-const PropertyManagers = lazy(() => import('@/pages/property-managers/List'));
+const SeriesPage = lazy(
+  () => import('@/pages/learning-and-development/series/List')
+);
+const MarketingSeriesPage = lazy(
+  () => import('@/pages/marketing-content/series/List')
+);
 const Property = lazy(() => import('@/pages/property/List'));
 const ProfilePage = lazy(() => import('@/pages/profile'));
 const TenantUsers = lazy(() => import('@/pages/tenant-users/users-list/List'));
@@ -159,7 +165,7 @@ export const routeObjects: RouteObject[] = [
                 path: 'list',
                 element: (
                   <Suspense fallback={<div>Loading...</div>}>
-                    <PropertyManagers />
+                    <SeriesPage />
                   </Suspense>
                 ),
               },
@@ -168,6 +174,31 @@ export const routeObjects: RouteObject[] = [
                 element: (
                   <Suspense fallback={<div>Loading...</div>}>
                     <AddFormThree />
+                  </Suspense>
+                ),
+              },
+            ],
+          },
+          {
+            path: 'marketing-content',
+            children: [
+              {
+                index: true,
+                element: <Navigate to="list" replace />,
+              },
+              {
+                path: 'list',
+                element: (
+                  <Suspense fallback={<div>Loading...</div>}>
+                    <MarketingSeriesPage />
+                  </Suspense>
+                ),
+              },
+              {
+                path: 'add',
+                element: (
+                  <Suspense fallback={<div>Loading...</div>}>
+                    <MarketingAddFormThree />
                   </Suspense>
                 ),
               },

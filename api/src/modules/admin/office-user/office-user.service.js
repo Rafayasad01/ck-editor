@@ -42,8 +42,7 @@ const login = async (req) => {
 };
 
 const register = async (req) => {
-  const { fullname, email, password, profileId, department, userRole } =
-    req.body;
+  const { fullname, email, password, department, userRole } = req.body;
 
   const hashedPassword = await hashAsync(password, 10);
   const userData = {
@@ -52,7 +51,7 @@ const register = async (req) => {
     password: hashedPassword,
     department,
     user_role: userRole,
-    profile_id: profileId,
+    // profile_id: profileId,
   };
 
   const [error, result] = await promiseHandler(model.createUser(req, userData));
@@ -72,20 +71,30 @@ const register = async (req) => {
 };
 
 const list = async (req, params) => {
-  console.log(req, params);
+  console.log('params :>> ', params);
+  const {
+    q = '',
+    status = 'ALL', // ALL | ACTIVE | INACTIVE
+    limit = 10,
+    offset = 0,
+  } = req.query || {};
 
-  // const promise = model.list(req, params);
-  // const [error, result] = await promiseHandler(promise);
-  // if (error) {
-  //   const err = new Error(error.detail ?? error.message);
-  //   err.code = error.code ?? HTTP_STATUS.INTERNAL_SERVER_ERROR;
-  //   throw err;
-  // }
-  // return {
-  //   code: HTTP_STATUS.OK,
-  //   message: "Data has been fetched successfully.",
-  //   data: result,
-  // };
+  const { rows, total } = await model.list({
+    q: String(q).trim(),
+    status: String(status).toUpperCase(),
+    limit: Number(limit),
+    offset: Number(offset),
+  });
+
+  return {
+    code: HTTP_STATUS.OK,
+    data: {
+      list: rows,
+      total,
+      limit: Number(limit),
+      offset: Number(offset),
+    },
+  };
 };
 
 export default {
