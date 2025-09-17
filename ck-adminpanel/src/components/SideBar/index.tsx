@@ -70,7 +70,7 @@ export function MainSidebar({
     },
     {
       title: 'Document Library',
-      url: '/admin-panel/dashboard',
+      url: '/admin-panel/document-library',
       icon: assets.images.dashboardSidebarIcon,
       permission: null,
       items: [],

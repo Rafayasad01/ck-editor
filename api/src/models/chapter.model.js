@@ -1,3 +1,5 @@
+import fs from 'fs/promises';
+import path from 'node:path';
 import knex from '#utils/knex';
 import { toSlug } from '#utils/slug';
 import { ensureUniqueSlug } from '#utils/slug-dedupe';
@@ -104,46 +106,49 @@ const create = async (req, trxOuter) => {
   }
 
   const created = await kx.transaction(async (t) => {
-    const baseSlug = toSlug(title);
-    const uniqueSlug = await ensureUniqueSlug(
-      t,
-      'chapters',
-      'series_id',
-      series_id,
-      baseSlug
-    );
-    const order = await getNextOrder(t, 'chapters', 'series_id', series_id);
-
+    // insert chapter
     const [chapter] = await t('chapters')
       .insert({
         id: t.fn.uuid(),
         series_id,
         title,
-        slug: uniqueSlug,
-        order,
+        slug: await ensureUniqueSlug(
+          t,
+          'chapters',
+          'series_id',
+          series_id,
+          toSlug(title)
+        ),
+        order: await getNextOrder(t, 'chapters', 'series_id', series_id),
         status: 'draft',
       })
       .returning('*');
 
+    // make paths
+    const { dirRel, imagesRel, contentFilename } = await getChapterPaths(
+      t,
+      chapter.id
+    );
+
+    // ensure images folder exists upfront (optional, but nice)
+    await fs.mkdir(path.resolve(imagesRel), { recursive: true });
+
+    // write empty content.json
+    const empty = Buffer.from(JSON.stringify({ pages: [] }, null, 2));
+    const url = await uploadFile(empty, contentFilename, dirRel); // => http://host/public/uploads/docs/<dept>/<series>/<chapter>/content.json
+
+    // create chapter_contents
     await t('chapter_contents')
       .insert({
         id: t.fn.uuid(),
         chapter_id: chapter.id,
+        content_url: url,
         editor_json: t.raw(`'{}'::jsonb`),
         word_count: 0,
         page_count: 1,
       })
       .onConflict('chapter_id')
       .ignore();
-
-    // Create content.json in chapter folder
-    // const { dirRel, contentFilename } = await getChapterPaths(t, chapter.id);
-    // const empty = Buffer.from(JSON.stringify({ pages: [] }, null, 2));
-    // const url = await uploadFile(empty, contentFilename, dirRel);
-
-    // await t('chapter_contents')
-    //   .update({ content_url: url })
-    //   .where({ chapter_id: chapter.id });
 
     return chapter;
   });

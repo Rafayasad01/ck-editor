@@ -60,6 +60,7 @@ const RoleBasedDashboard = lazy(() => import('@/pages/dashboard/index'));
 const RolePermissions = lazy(
   () => import('@/pages/role-permissions/RolePermissions')
 );
+const DocumentLibrary = lazy(() => import('@/pages/document-library/List'));
 
 export const routeObjects: RouteObject[] = [
   {
@@ -174,6 +175,23 @@ export const routeObjects: RouteObject[] = [
                 element: (
                   <Suspense fallback={<div>Loading...</div>}>
                     <AddFormThree />
+                  </Suspense>
+                ),
+              },
+            ],
+          },
+          {
+            path: 'document-library',
+            children: [
+              {
+                index: true,
+                element: <Navigate to="list" replace />,
+              },
+              {
+                path: 'list',
+                element: (
+                  <Suspense fallback={<div>Loading...</div>}>
+                    <DocumentLibrary />
                   </Suspense>
                 ),
               },

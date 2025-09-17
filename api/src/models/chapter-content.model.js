@@ -90,22 +90,24 @@ const patch = async (req, trxOuter) => {
     }
   }
 
-  const rows = await kx('chapter_contents')
-    .update({
-      editor_json,
-      word_count,
-      page_count,
-      last_edited_by,
-      updated_at: kx.fn.now(),
-    })
-    .where({ chapter_id: chapterId })
-    .returning(['updated_at']);
+  // 1) Upsert the DB row (inside a tx)
+  const { updated_at } = await kx.transaction(async (t) => {
+    const updated = await t('chapter_contents')
+      .update({
+        editor_json,
+        word_count,
+        page_count,
+        last_edited_by,
+        updated_at: t.fn.now(),
+      })
+      .where({ chapter_id: chapterId })
+      .returning(['updated_at']);
 
-  // if no row existed, create it (defensive)
-  if (!rows.length) {
-    await kx('chapter_contents')
+    if (updated.length) return updated[0];
+
+    const [inserted] = await t('chapter_contents')
       .insert({
-        id: kx.fn.uuid(),
+        id: t.fn.uuid(),
         chapter_id: chapterId,
         editor_json,
         word_count,
@@ -113,22 +115,24 @@ const patch = async (req, trxOuter) => {
         last_edited_by,
       })
       .returning(['updated_at']);
-    // return created[0];
-  }
+
+    return inserted;
+  });
 
   // 2) Write latest JSON to chapter folder (content.json)
-  // const { dirRel, contentFilename } = await getChapterPaths(kx, chapterId);
-  // const buf = Buffer.from(
-  //   JSON.stringify(editor_json || { pages: [] }, null, 2)
-  // );
-  // const url = await uploadFile(buf, contentFilename, dirRel);
+  const { dirRel, contentFilename } = await getChapterPaths(kx, chapterId);
+  const buf = Buffer.from(
+    JSON.stringify(editor_json || { pages: [] }, null, 2)
+  );
+  const url = await uploadFile(buf, contentFilename, dirRel); // returns absolute URL to content.json
 
-  // // 3) Ensure content_url is set (idempotent)
-  // await kx('chapter_contents')
-  //   .update({ content_url: url })
-  //   .where({ chapter_id: chapterId });
+  // 3) Ensure content_url is set (idempotent)
+  await kx('chapter_contents')
+    .update({ content_url: url })
+    .where({ chapter_id: chapterId });
 
-  return { updated_at: rows[0]?.updated_at || new Date() };
+  // You can return the url too if the client wants to know where content.json lives
+  return { updated_at: updated_at || new Date(), content_url: url };
 };
 
 export default { getOne, patch };

@@ -1,5 +1,6 @@
 import promiseHandler from '#utils/promise-handler';
 import service from './chapter.service.js';
+import { sendHttpError } from '#utils/http-error';
 
 const listBySeries = async (req, res) => {
   const [error, result] = await promiseHandler(service.listBySeries(req));
@@ -20,13 +21,8 @@ const listBySeries = async (req, res) => {
 
 const create = async (req, res) => {
   const [error, result] = await promiseHandler(service.create(req));
-  if (error) {
-    return res.status(error.code || 500).send({
-      success: false,
-      code: error.code || 500,
-      message: error.message,
-    });
-  }
+  if (error) return sendHttpError(res, error);
+
   return res.status(result.code).send({
     success: true,
     code: result.code,

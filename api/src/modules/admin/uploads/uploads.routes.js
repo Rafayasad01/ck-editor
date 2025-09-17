@@ -12,16 +12,10 @@ export default async function uploadsRoutes(fastify) {
    * optional: chapterId=<uuid> (query or form field)
    */
   fastify.post('/images', async (req, reply) => {
-    // support both query and form field for chapterId
-    const chapterId =
-      (req.query && req.query.chapterId) ||
-      (req.body && req.body.chapterId) ||
-      null;
-
     let file = req.body?.file;
     if (Array.isArray(file)) file = file[0];
 
-    if (!file || !file.buffer) {
+    if (!file?.buffer) {
       return reply
         .code(400)
         .send({ success: false, message: 'No file uploaded' });
@@ -35,18 +29,16 @@ export default async function uploadsRoutes(fastify) {
     const ext = path.extname(file.filename || '').toLowerCase() || '.png';
     const filename = `${Date.now()}-${randomUUID()}${ext}`;
 
-    let targetDir = 'public/uploads/images';
+    let saveDir = 'public/uploads/images'; // default
+    const chapterId =
+      req.query?.chapterId || req.body?.chapterId || req.params?.chapterId;
+
     if (chapterId) {
-      try {
-        const { imagesDirRel } = await getChapterPaths(knex, chapterId);
-        targetDir = imagesDirRel;
-      } catch (e) {
-        // fall back to generic if chapterId was invalid
-        fastify.log.error(e);
-      }
+      const { imagesRel } = await getChapterPaths(knex, chapterId);
+      saveDir = imagesRel; // public/uploads/docs/<dept>/<series>/<chapter>/images
     }
 
-    const url = await uploadFile(file.buffer, filename, targetDir);
+    const url = await uploadFile(file.buffer, filename, saveDir);
     return reply.send({ success: true, data: { url } });
   });
 
